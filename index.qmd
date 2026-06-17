@@ -1,0 +1,300 @@
+---
+title: "Recetas del Mundo"
+author: "SAR"
+format:
+  dashboard:
+    orientation: rows
+    nav-buttons:
+      - icon: github
+        href: https://github.com/
+lang: es
+theme: sketchy
+---
+
+
+```{r}
+#| label: carga-paquetes
+#| message: false
+#| warning: false
+
+# Carga de Tidyverse (manipulación de datos)
+library(tidyverse)
+
+# Carga de tmap (mapas estáticos e interactivos)
+library(tmap)
+
+# Carga de plotly (gráficos interactivos)
+library(plotly)
+
+# Carga de DT (tablas interactivas)
+library(DT)
+
+# Carga de leaflet.extras (mapas de calor sobre leaflet)
+library(leaflet.extras)
+
+library(ggplot2)
+
+library(rnaturalearth)
+
+library(rnaturalearthdata)
+
+library(sf)
+
+library(leaflet)
+
+# Modo interactivo para los mapas tmap
+tmap_mode("view")
+```
+
+```{r}
+#| label: carga-datos
+#| message: false
+#| warning: false
+
+# Áreas de conservación del SINAC (polígonos)
+ 
+
+library(readr)
+
+recetas <- read_csv("Multi_Cuisine_Recipe_Dataset.csv")
+```
+
+# Estadísticas Generales
+
+```{r}
+#| label: cargar1
+#| include: false
+#| message: false
+#| warning: false
+
+recetas_area <- recetas |>
+  count(area, sort = TRUE)
+```
+
+## Row
+
+### Total de recetas
+
+```{r}
+#| content: valuebox
+#| title: Número de Recetas
+#| icon: journal-richtext
+#| message: false
+#| warning: false
+
+nrow(recetas)
+```
+
+### Categorías
+
+```{r}
+#| content: valuebox
+#| title: Categorias
+#| icon: tags
+#| message: false
+#| warning: false
+
+n_distinct(recetas$category)
+```
+
+### Cocinas representadas
+
+```{r}
+#| content: valuebox
+#| title: Cocinas Representadas
+#| icon: globe
+#| message: false
+#| warning: false
+
+n_distinct(recetas$area)
+```
+
+# Visualizaciones
+
+## Row
+
+### Column
+
+```{r}
+#| label: Grafico1
+#| message: false
+#| warning: false
+
+grafico1 <- ggplot(
+  recetas_area,
+  aes(
+    x = reorder(area, n),
+    y = n
+  )
+) +
+  geom_col(fill = "#E15759") +
+  coord_flip() +
+  labs(
+    title = "Cantidad de recetas por cocina",
+    x = "Cocina",
+    y = "Número de recetas"
+  )
+
+ggplotly(grafico1)
+```
+
+
+### Column
+
+```{r}
+#| label: Segundo_interactivo
+#| message: false
+#| warning: false
+
+# Paso 1
+recetas_categoria <- recetas |>
+  count(category, sort = TRUE)
+
+# Mapa 
+
+grafico2 <- ggplot(
+  recetas_categoria,
+  aes(
+    x = reorder(category, n),
+    y = n
+  )
+) +
+  geom_col(fill = "#ff7f0e") +
+  coord_flip() +
+  labs(
+    title = "Cantidad de recetas por categoría",
+    x = "Categoría",
+    y = "Número de recetas"
+  )
+
+ggplotly(grafico2)
+```
+
+# Tabla Interactiva, Recetas y su preparación paso a paso
+
+## Row
+
+```{r}
+#| label: datatable
+#| echo: false
+#| message: false
+
+datatable(
+  recetas,
+  options = list(
+    pageLength = 10
+  )
+)
+```
+
+
+# Mapa Interactivo
+
+## Row
+
+```{r}
+#| label: paises
+#| message: false
+#| warning: false
+
+cocinas_paises <- data.frame(
+  area = c(
+    "American",
+    "British",
+    "Canadian",
+    "Chinese",
+    "French",
+    "Indian",
+    "Italian",
+    "Jamaican",
+    "Polish",
+    "Spanish",
+    "Thai",
+    "Turkish",
+    "Vietnamese"
+  ),
+  country = c(
+    "United States of America",
+    "United Kingdom",
+    "Canada",
+    "China",
+    "France",
+    "India",
+    "Italy",
+    "Jamaica",
+    "Poland",
+    "Spain",
+    "Thailand",
+    "Turkey",
+    "Vietnam"
+  )
+)
+
+```
+
+```{r}
+#| label: Unir
+#| message: false
+#| warning: false
+
+recetas_mapa <- recetas_area |>
+  left_join(cocinas_paises, by = "area")
+
+# Descargar Mapa
+
+world <- ne_countries(
+  scale = "medium",
+  returnclass = "sf"
+)
+
+# Unión
+
+world_recetas <- world |>
+  left_join(
+    recetas_mapa,
+    by = c("name" = "country")
+  )
+```
+
+```{r}
+#| label: mapa
+#| message: false
+#| warning: false
+
+pal <- colorNumeric(
+  "YlOrRd",
+  domain = world_recetas$n
+)
+
+leaflet(world_recetas) |>
+  addProviderTiles(
+    providers$CartoDB.Positron,
+    group = "Mapa base"
+  ) |>
+  addPolygons(
+    fillColor = ~pal(n),
+    color = "black",
+    weight = 1,
+    fillOpacity = 0.8,
+    popup = ~paste(
+      "<b>País:</b>", name,
+      "<br><b>Recetas:</b>", n
+    ),
+    group = "Recetas por país"
+  ) |>
+  addLegend(
+    pal = pal,
+    values = ~n,
+    title = "Cantidad de recetas"
+  ) |>
+  addLayersControl(
+    overlayGroups = c(
+      "Recetas por país"
+    ),
+    options = layersControlOptions(
+      collapsed = FALSE
+    )
+  )
+```
+
+
